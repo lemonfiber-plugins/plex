@@ -68,9 +68,9 @@ provides = ["plex:direct-play"]
 [[service]]
 id            = "plex-adapter"
 name          = "Plex adapter"
-image         = "ghcr.io/lemonfiber/plex-adapter"
-digest        = "sha256:4a0183da0e86063f6bab264ea878822ea33a8965d442956024020b78778ed346"
-tag           = "main-5bfd0769c146"
+image         = "ghcr.io/lemonfiber-plugins/plex"
+digest        = "sha256:2ba09665a5297b25d8eb012e0859969fa240284f9d8e436ca12df483c4f0496a"
+tag           = "main-d96e0b3f4dbf"
 criticality   = "enhancing"
 reaches       = "plex.tv"
 asks_for      = "Exchanges the claim code the operator entered at plex.tv, once, to claim Plex; makes, lists and removes at plex.tv the managed Home accounts that are the keys lemonfiber mints for an app; reads the household, its shares, restriction profiles and country from plex.tv; and asks plex.tv for the PIN a member signs in by and whom it proved. Everything else it answers lemonfiber's owner.claim, media.serve and identity.source contracts with comes from Plex, beside it."
