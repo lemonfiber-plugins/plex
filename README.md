@@ -14,7 +14,7 @@ and signs the household in through Plex.
   `1.43.4.10903-e5521bd8c`, on port 32400, for the whole household, at
   `plex.<your domain>` and in the dashboard's Watch group.
 - **The adapter:** `plex-adapter`, built here and published as
-  `ghcr.io/lemonfiber/plex-adapter`. It claims Plex with the code plex.tv shows
+  `ghcr.io/lemonfiber-plugins/plex`. It claims Plex with the code plex.tv shows
   you, reads what Plex holds, looks over its libraries again and makes Plex serve
   its internal TLS port with the certificate lemonfiber makes for it. It tells a
   guard in front of Plex which paths serve an item's bytes, and answers the
@@ -42,7 +42,7 @@ not contain it: it names an image.
 
 - **A question:** ask on [Discord](https://discord.nightworks.io).
 - **Something about this plugin:**
-  [open an issue on this repository](https://github.com/lemonfiber/plugin-plex/issues).
+  [open an issue on this repository](https://github.com/lemonfiber-plugins/plex/issues).
 
 ## Licence
 

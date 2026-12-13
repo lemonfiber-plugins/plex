@@ -1,4 +1,4 @@
-# Task runner for lemonfiber/plugin-plex. `just` with no argument lists these.
+# Task runner for lemonfiber-plugins/plex. `just` with no argument lists these.
 default:
     @just --list
 
@@ -35,9 +35,9 @@ deny:
 # Every recording, taken again with the adapter built from this tree and compared.
 # Needs Docker, and `lemonfiber` at the commit `targets.toml` names on the path.
 recordings:
-    docker build -q -t plugin-plex:pr .
+    docker build -q -t plex-adapter:pr .
     python3 -c 'import tomllib; print("\n".join(s["image"] + "@" + s["digest"] for s in tomllib.load(open("plugin.toml", "rb"))["service"] if "fronts" not in s))' | xargs -n1 docker pull -q
-    lemonfiber plugin record . --check --adapter plugin-plex:pr
+    lemonfiber plugin record . --check --adapter plex-adapter:pr
 
 # Spell check.
 typos:
