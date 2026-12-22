@@ -5,13 +5,13 @@
 
 use async_trait::async_trait;
 use lemonfiber_adapter_kit::endpoint::form_encoded;
-use lemonfiber_ports::http::{Method, Request, Response};
+use lemonfiber_ports::http::{Method, Response};
 use lemonfiber_ports::service::{AppKeys, Astray, Dated, Failure, OutsideAccount, OutsideServer};
 use quick_xml::events::Event;
 use quick_xml::{Reader, XmlVersion};
 use serde::Deserialize;
 
-use super::{as_a_server, preferences, Plex, IDENTITY};
+use super::{preferences, Plex, IDENTITY};
 
 mod kept;
 
@@ -173,7 +173,7 @@ fn switched_token(xml: &str) -> Option<String> {
 
 impl Plex {
     /// The identifier Plex presents to plex.tv, which plex.tv is asked as.
-    async fn presenting(&self) -> Result<String, Failure> {
+    pub(super) async fn presenting(&self) -> Result<String, Failure> {
         self.preferences()
             .await?
             .as_deref()
@@ -192,20 +192,12 @@ impl Plex {
         token: &str,
         body: Option<String>,
     ) -> Result<Response, Failure> {
-        let mut headers = as_a_server(&self.presenting().await?);
-        headers.push((super::TOKEN.to_owned(), token.to_owned()));
-        if body.is_some() {
-            headers.push(("Content-Type".to_owned(), JSON.to_owned()));
-        }
-        self.accounts
-            .send(&Request {
-                method,
-                url: self.accounts.url(path),
-                headers,
-                body,
-                pinned: None,
-                deadline: None,
-            })
+        let typed: &[(&str, &str)] = if body.is_some() {
+            &[(super::CONTENT_TYPE, JSON)]
+        } else {
+            &[]
+        };
+        self.asked_of_plex_tv(method, path, token, typed, body)
             .await
     }
 

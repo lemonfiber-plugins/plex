@@ -35,6 +35,12 @@ recordings of Plex's own answers are under `fixtures/`, and the adapter's under
   answers is written into `Preferences.xml`, and `claim` answers that it is in
   force once Plex restarts, because Plex reads its preferences only at start. A
   Plex claimed by an account whose token it does not keep is answered as theirs.
+- **A claim opts the claiming account out** (`ARCH-R960`). Once plex.tv has
+  exchanged the code, and whenever `opt_out` is asked of a Plex that is ours,
+  plex.tv is told `optOutPlayback=1` and `optOutLibraryStats=1` at
+  `PUT /api/v2/user/privacy` and asked `GET /api/v2/user/privacy`; an opt-out is
+  held only where that answer reads it `true`, and each other one is answered with
+  plex.tv's status and words. A miss never fails the claim.
 - **Nothing is asked for a member by name.** A member's own token on Plex is
   handed out by plex.tv, so every `media.serve` operation naming a member answers
   `unsupported`, as does everything else Plex cannot do (`ARCH-R334`).

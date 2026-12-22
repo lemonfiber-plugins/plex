@@ -3,14 +3,16 @@
 //! the machine it runs on, so it is claimed as its image's first run claims it: the code
 //! plex.tv showed the operator is exchanged at plex.tv under the identifier Plex presents
 //! there, and the token that answers is written into the preferences Plex reads when it
-//! starts. The claim is in force once Plex starts again.
+//! starts. The claim is in force once Plex starts again. Once the token is written, the
+//! account is asked to opt out of what plex.tv keeps on it, and a miss fails nothing:
+//! `opt_out` answers what is not held, asked again of a Plex that is ours.
 
 use async_trait::async_trait;
 use lemonfiber_ports::http::{Method, Request};
 use lemonfiber_ports::service::{Claim, Failure, Owner, Ownership, Unheld};
 use serde::Deserialize;
 
-use super::{as_a_server, preferences, Plex, Wrapped, IDENTITY};
+use super::{as_a_server, preferences, privacy, Plex, Wrapped, IDENTITY};
 
 /// What a server asked for its preferences with the token it keeps answers it with.
 const PREFS: &str = "/:/prefs";
@@ -26,7 +28,8 @@ const REFUSED: u16 = 401;
 
 const NO_CODE: &str = "no claim code from plex.tv was entered for this Plex";
 
-const NO_OPT_OUTS: &str = "this adapter asks plex.tv for no opt-out of the claiming account";
+const NOT_OURS: &str =
+    "Plex is not claimed by the account whose token it keeps, so plex.tv was not asked";
 
 #[derive(Deserialize)]
 struct Identity {
@@ -116,6 +119,7 @@ impl Plex {
             })?;
         let token = self.exchanged(&code, &claimable.client).await?;
         self.write_preferences(claimable.holding(&token)).await?;
+        self.opted_out(&token).await;
         Ok(Claim::ON_RESTART)
     }
 }
@@ -151,6 +155,10 @@ impl Ownership for Plex {
     }
 
     async fn opt_out(&self) -> Result<Vec<Unheld>, Failure> {
-        Err(Self::unsupported(NO_OPT_OUTS))
+        if !matches!(self.owner().await?, Owner::Ours) {
+            return Ok(privacy::unasked(NOT_OURS));
+        }
+        let token = self.admin_token().await?;
+        Ok(self.opted_out(&token).await)
     }
 }
