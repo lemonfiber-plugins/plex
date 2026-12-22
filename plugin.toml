@@ -64,6 +64,9 @@ provides = ["plex:direct-play"]
 # recording is answered by its stand-in, with only the answers that host gave. Plex
 # trusts only its own certificate bundle, so the recording's authority is mounted
 # there. The name it looks itself up by under plex.direct is answered by the wildcard.
+# servers.plex.tv leaves Plex's privacy settings unanswered: the real host's answer
+# names analytics.plex.tv, which Plex then reaches, and no answer from that host has
+# been observed.
 # Plex sends SSDP and HDHomeRun searches and an IGMP report whatever its preferences
 # say, and those are dropped (ARCH-R959). Its GDM discovery reaches 239.0.0.250, beyond
 # what a recording drops, so the recording starts it over preferences turning GDM off
