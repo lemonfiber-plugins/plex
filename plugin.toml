@@ -1,4 +1,4 @@
-#:schema https://raw.githubusercontent.com/lemonfiber/lemonfiber/e05bcba16c060feddd0cbf387b83fd865d6770bd/contract/plugin-manifest.schema.json
+#:schema https://raw.githubusercontent.com/lemonfiber/lemonfiber/bc412c4c92f4fb68d4061afb112ce49b81ad6e3c/contract/plugin-manifest.schema.json
 # Plex, as a lemonfiber plugin.
 #
 # Contract: https://github.com/lemonfiber/spec/blob/main/20-architecture/contracts/plugin-manifest.md
@@ -60,6 +60,18 @@ shape       = "render"
 # the most and is least proven. `plex:direct-play` is namespaced and inert —
 # nothing bundled consumes it — which is what F4's own example says it should be.
 provides = ["plex:direct-play"]
+# While it is recorded (ARCH-R947, ARCH-R948), every host Plex reaches outside the
+# recording is answered by its stand-in, with only the answers that host gave. Plex
+# trusts only its own certificate bundle, so the recording's authority is mounted
+# there. The name it looks itself up by under plex.direct is answered by the wildcard.
+# Plex sends SSDP and HDHomeRun searches and an IGMP report whatever its preferences
+# say, and those are dropped (ARCH-R959). Its GDM discovery reaches 239.0.0.250, beyond
+# what a recording drops, so the recording starts it over preferences turning GDM off
+# (ARCH-R957); an install starts it with none.
+stand_ins      = { "servers.plex.tv" = "stand-ins/servers.plex.tv.json", "meta.plex.tv" = "stand-ins/meta.plex.tv.json", "resources-cdn.plexapp.com" = "stand-ins/resources-cdn.plexapp.com.json", "*.abcdefghijklmnopqrstuvwxyz012345.plex.direct" = "stand-ins/plex.direct.json" }
+trusts         = "/usr/lib/plexmediaserver/Resources/cacert.pem"
+discovery      = { udp = ["239.255.255.250:1900", "255.255.255.255:65001"], igmp = ["224.0.0.22"] }
+recorded_files = { "Library/Application Support/Plex Media Server/Preferences.xml" = "recording/plex/Preferences.xml" }
 
 # The adapter that speaks lemonfiber's contracts in front of Plex. It reads the
 # token Plex keeps from the configuration directory it shares with Plex, claims an
@@ -82,7 +94,12 @@ provides      = ["media.serve", "identity.source"]
 media_types   = ["movies", "tv", "music"]
 shares_config = "/plex"
 upstream      = { code = { secret = "claim" } }
-outside       = { "owner.claim@1/claim-answers" = "plex.tv", "identity.source@1/sign_in_by_code-answers" = "plex.tv", "identity.source@1/signed_by_code-answers" = "plex.tv" }
+# While it is recorded, plex.tv is answered by its stand-in, at the address
+# PLEX_TV_ADDRESS names (ARCH-R950, ARCH-R956), with the answers plex.tv gave; the PIN it
+# answers lapses in 2099 rather than in fifteen minutes, and leaves out where it was
+# asked from.
+stand_ins     = { "plex.tv" = "stand-ins/plex.tv.json" }
+stand_in_env  = { PLEX_TV_ADDRESS = "plex.tv" }
 
 [service.env]
 SIGN_INS_PER_DEVICE = { setting = "plex:sign-ins-per-device", default = "1" }

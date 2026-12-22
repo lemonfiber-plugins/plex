@@ -1,14 +1,17 @@
 //! Looking over Plex's libraries again, the series it holds, and reading one item afresh.
-//! Plex keeps no list of proxies or origins its API sets, and is not asked to start again or
-//! to send what happens by this adapter, so the rest is unsupported.
+//! Plex keeps no list of proxies or origins its API sets, and is not asked to start again,
+//! to send what happens or to report its sessions and plays by this adapter, so the rest is
+//! unsupported.
 
 use async_trait::async_trait;
 use lemonfiber_adapter_kit::endpoint::form_encoded;
 use lemonfiber_ports::http::Method;
 use lemonfiber_ports::media::TitleKind;
 use lemonfiber_ports::service::{
-    Allowing, Failure, Fronted, Heard, Library, Recounting, SeriesHeld, Upkeep,
+    Allowing, Failure, Fronted, Heard, Library, Played, Recounting, Reporting, SeriesHeld,
+    Streaming, Upkeep,
 };
+use lemonfiber_ports::Instant;
 
 use super::screening::Listed;
 use super::{an_id, Plex, ABSENT, METADATA};
@@ -22,6 +25,8 @@ const NO_RESTART: &str = "Plex is not asked to start again by this adapter";
 const NOTHING_THERE: &str = "Plex holds no item under that id";
 
 const NO_EVENTS: &str = "Plex is not told to send what happens by this adapter";
+
+const NO_REPORTING: &str = "Plex's sessions and plays are not reported by this adapter";
 
 const FILMS: &str = "1";
 
@@ -156,5 +161,16 @@ impl Recounting for Plex {
         _every: Option<u32>,
     ) -> Result<Option<Heard>, Failure> {
         Err(Self::unsupported(NO_EVENTS))
+    }
+}
+
+#[async_trait]
+impl Reporting for Plex {
+    async fn sessions(&self) -> Result<Vec<Streaming>, Failure> {
+        Err(Self::unsupported(NO_REPORTING))
+    }
+
+    async fn played(&self, _since: Instant, _most: u32) -> Result<Option<Vec<Played>>, Failure> {
+        Err(Self::unsupported(NO_REPORTING))
     }
 }

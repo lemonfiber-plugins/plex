@@ -195,6 +195,22 @@ async fn an_open_plex_is_claimed_by_exchanging_the_code_and_writing_the_token_it
 }
 
 #[tokio::test]
+async fn plex_tv_is_asked_at_the_address_it_is_given() {
+    let shared = Shared::holding("elsewhere", Some(&fresh()));
+    let fake = Fake::by_rules(vec![
+        (None, "/identity", identity(false)),
+        (Some(Method::Post), "/api/claim/exchange", exchanged(TOKEN)),
+    ]);
+    let plex = plex(&fake, &shared).asking_plex_tv_at("http://plex.tv:80");
+
+    assert!(matches!(plex.claim().await, Ok(Claim::Restarting(_))));
+    assert!(fake
+        .requests()
+        .iter()
+        .any(|asked| asked.url == format!("http://plex.tv:80/api/claim/exchange?token={CODE}")));
+}
+
+#[tokio::test]
 async fn a_code_plex_tv_refuses_or_answers_no_token_for_leaves_the_preferences_as_they_were() {
     for answer in [
         Answer::reply(404, "<errors><error>Invalid token</error></errors>"),
@@ -421,4 +437,16 @@ async fn a_kept_token_plex_tv_refuses_is_a_failure_rather_than_nobody() {
         plex(&fake, &shared).claimed_by().await,
         Err(Failure::Refused { detail, .. }) if detail.contains("does not take")
     ));
+}
+
+#[tokio::test]
+async fn no_opt_out_is_asked_of_plex_tv() {
+    let shared = Shared::claimed("opt-out-unsupported");
+    let fake = Fake::silent();
+
+    assert!(matches!(
+        plex(&fake, &shared).opt_out().await,
+        Err(Failure::Unsupported { .. })
+    ));
+    assert!(fake.requests().is_empty());
 }

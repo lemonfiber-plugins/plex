@@ -445,6 +445,10 @@ impl Screening for Plex {
         Err(Self::unsupported(NO_DEVICES))
     }
 
+    async fn approve_code(&self, _member: &str, _code: &str) -> Result<bool, Failure> {
+        Err(Self::unsupported(NO_MEMBERS))
+    }
+
     async fn picture(
         &self,
         member: Option<&str>,

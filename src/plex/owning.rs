@@ -7,7 +7,7 @@
 
 use async_trait::async_trait;
 use lemonfiber_ports::http::{Method, Request};
-use lemonfiber_ports::service::{Claim, Failure, Owner, Ownership};
+use lemonfiber_ports::service::{Claim, Failure, Owner, Ownership, Unheld};
 use serde::Deserialize;
 
 use super::{as_a_server, preferences, Plex, Wrapped, IDENTITY};
@@ -25,6 +25,8 @@ const TOKEN_CLOSES: &str = "</authentication-token>";
 const REFUSED: u16 = 401;
 
 const NO_CODE: &str = "no claim code from plex.tv was entered for this Plex";
+
+const NO_OPT_OUTS: &str = "this adapter asks plex.tv for no opt-out of the claiming account";
 
 #[derive(Deserialize)]
 struct Identity {
@@ -146,5 +148,9 @@ impl Ownership for Plex {
                 "plex.tv does not take the token Plex keeps for the account that claimed it",
             )
         })
+    }
+
+    async fn opt_out(&self) -> Result<Vec<Unheld>, Failure> {
+        Err(Self::unsupported(NO_OPT_OUTS))
     }
 }

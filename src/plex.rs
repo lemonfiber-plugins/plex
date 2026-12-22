@@ -135,6 +135,15 @@ impl Plex {
         }
     }
 
+    /// The same Plex, asking plex.tv at `base` rather than at `https://plex.tv`.
+    #[must_use]
+    pub fn asking_plex_tv_at(self, base: impl Into<String>) -> Self {
+        Self {
+            accounts: Endpoint::new(Arc::clone(&self.http), base, PLEX_TV),
+            ..self
+        }
+    }
+
     /// The same Plex, letting as many sign-ins by a code wait at once as `limits` says,
     /// each one's id drawn from `random`.
     #[must_use]

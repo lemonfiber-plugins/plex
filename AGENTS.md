@@ -57,6 +57,12 @@ recordings of Plex's own answers are under `fixtures/`, and the adapter's under
   Moving Plex's digest means recording every response again against the new image
   in the same change, moving its `tag` with it, and committing the `proofs.json` the
   checks write.
+- **A recording reaches nothing outside it** (`ARCH-R947`, `ARCH-R948`). Every
+  host Plex or the adapter reaches is answered from `stand-ins/`, holding only
+  answers that host really gave; the adapter is pointed at plex.tv's through
+  `PLEX_TV_ADDRESS`, which only a recording sets. Plex is recorded over
+  `recording/plex/Preferences.xml`, its first run's preferences with GDM off and
+  nothing else, which `tests/recording.rs` holds; an install writes none.
 
 ## Checks
 
