@@ -86,7 +86,7 @@ fn xml(body: &[u8]) -> Option<[Reading; 2]> {
                 read = Some(rooted(read.is_some(), &element)?);
             }
             Event::End(_) => depth = depth.saturating_sub(1),
-            Event::Text(text) if depth == 0 && !text.iter().all(u8::is_ascii_whitespace) => {
+            Event::Text(text) if depth == 0 && !text.trim().is_empty() => {
                 return None;
             }
             Event::Eof => return read.filter(|_| depth == 0),
@@ -99,7 +99,7 @@ fn xml(body: &[u8]) -> Option<[Reading; 2]> {
 /// Each opt-out as the root `element` holds it, where it is the first root and a
 /// `privacy` element.
 fn rooted(again: bool, element: &BytesStart<'_>) -> Option<[Reading; 2]> {
-    if again || element.name().as_ref() != ROOT.as_bytes() {
+    if again || element.name().as_ref() != ROOT {
         return None;
     }
     Some(OPT_OUTS.map(|name| attribute(element, name)))
@@ -111,7 +111,7 @@ fn attribute(element: &BytesStart<'_>, name: &str) -> Reading {
     element
         .attributes()
         .filter_map(Result::ok)
-        .find(|attribute| attribute.key.as_ref() == name.as_bytes())
+        .find(|attribute| attribute.key.as_ref() == name)
         .map_or(Reading::Absent, |attribute| {
             match attribute
                 .normalized_value(XmlVersion::default())
