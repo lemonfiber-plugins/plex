@@ -2,14 +2,17 @@
 //! plex.tv keeps on it (ARCH-R960). Plex itself has no setting for either: it sends its
 //! analytics wherever the account's privacy answer says. plex.tv is asked to opt the
 //! account out of both with the token of that account, and an opt-out is held only where
-//! plex.tv then reads it back as held.
+//! plex.tv then reads it back as held, in JSON or in XML, whichever it answers in.
 
 use lemonfiber_adapter_kit::endpoint::{describe, form_encoded};
 use lemonfiber_ports::http::{Method, Response, JSON};
 use lemonfiber_ports::service::{Failure, Unheld};
-use serde_json::Value;
 
 use super::{Plex, ACCEPT, CONTENT_TYPE};
+
+mod answer;
+
+use answer::Reading;
 
 /// Where plex.tv keeps the account's privacy, and is told it.
 const PRIVACY: &str = "/api/v2/user/privacy";
@@ -59,29 +62,25 @@ pub(super) fn unasked(why: &str) -> Vec<Unheld> {
         .collect()
 }
 
-/// Each opt-out `read` does not hold `true`, with what plex.tv answered: what it answered
-/// being told, where that was not a success, and otherwise what it read back.
+/// Each opt-out `read` does not read back as held, with what plex.tv answered: what it
+/// answered being told, where that was not a success, and otherwise what it read back.
 fn unheld(told: &Result<Response, Failure>, read: &Result<Response, Failure>) -> Vec<Unheld> {
-    let held = read
+    let held_as = read
         .as_ref()
         .ok()
         .filter(|response| response.is_success())
-        .and_then(|response| serde_json::from_str::<Value>(&response.body).ok());
+        .map_or([Reading::Unreadable; 2], answer::read);
     OPT_OUTS
         .iter()
-        .filter(|name| {
-            held.as_ref()
-                .and_then(|privacy| privacy.get(**name))
-                .and_then(Value::as_bool)
-                != Some(true)
-        })
-        .map(|name| {
+        .zip(held_as)
+        .filter(|(_, reading)| *reading != Reading::Held)
+        .map(|(name, reading)| {
             let answered = if told.as_ref().is_ok_and(Response::is_success) {
                 read
             } else {
                 told
             };
-            let (status, answer) = said(answered, held.as_ref(), name);
+            let (status, answer) = said(answered, reading, name);
             Unheld {
                 opt_out: (*name).to_owned(),
                 status,
@@ -91,31 +90,27 @@ fn unheld(told: &Result<Response, Failure>, read: &Result<Response, Failure>) ->
         .collect()
 }
 
-/// The status and words of `answered` for the opt-out `name`, which `held` does not hold.
+/// The status and words of `answered` for the opt-out `name`, which plex.tv read back as
+/// `reading`.
 fn said(
     answered: &Result<Response, Failure>,
-    held: Option<&Value>,
+    reading: Reading,
     name: &str,
 ) -> (Option<u16>, String) {
     match answered {
         Err(_) => (None, UNANSWERED.to_owned()),
         Ok(response) if !response.is_success() => (Some(response.status), describe(response)),
-        Ok(response) => (
-            Some(response.status),
-            held.map_or_else(
-                || UNREADABLE.to_owned(),
-                |privacy| read_back(privacy.get(name), name),
-            ),
-        ),
+        Ok(response) => (Some(response.status), read_back(reading, name)),
     }
 }
 
 /// What plex.tv read `name` back as, in words that carry nothing of its answer but that.
-fn read_back(value: Option<&Value>, name: &str) -> String {
-    let read = match value {
-        None => "absent",
-        Some(Value::Bool(false)) => "false",
-        Some(_) => "neither true nor false",
+fn read_back(reading: Reading, name: &str) -> String {
+    let read = match reading {
+        Reading::Unreadable => return UNREADABLE.to_owned(),
+        Reading::Absent => "absent",
+        Reading::NotHeld => "false",
+        _ => "neither true nor false",
     };
     format!("plex.tv reads {name} back as {read}")
 }

@@ -14,6 +14,11 @@ const FORM: &str = "application/x-www-form-urlencoded";
 
 const NOT_ASKED: &str = "Plex is not claimed by the account whose token it keeps";
 
+const UNREADABLE: &str = "plex.tv answered the account's privacy unreadably";
+
+/// The media type plex.tv answered the account's privacy in, to a request accepting anything.
+const XML: &str = "application/xml; charset=utf-8";
+
 /// What plex.tv does with a request to the privacy of the account `TOKEN` signs in.
 #[derive(Clone, Copy)]
 enum Keeping {
@@ -23,6 +28,11 @@ enum Keeping {
     Refusing(u16),
     /// It takes what the account is told and reads it back as this body.
     ReadingAs(&'static str),
+    /// It takes what the account is told and reads it back as this body, of this media type.
+    Typed(&'static str, &'static str),
+    /// It takes what the account is told and reads back what it holds in XML, as plex.tv
+    /// answered the account's privacy to a request accepting anything.
+    KeptInXml,
     /// It answers nothing at all.
     Silent,
 }
@@ -58,6 +68,16 @@ impl Account {
                 reply(if taken { 204 } else { 400 }, "")
             }
             (Method::Get, Keeping::ReadingAs(body)) => reply(200, body),
+            (Method::Get, Keeping::Typed(form, body)) => typed(form, body),
+            (Method::Get, Keeping::KeptInXml) => {
+                let held = u8::from(signed_in && held(self));
+                typed(
+                    XML,
+                    &format!(
+                        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<privacy optOutPlayback=\"{held}\" optOutLibraryStats=\"{held}\" domain=\"analytics.plex.tv\" baseUrl=\"https://analytics.plex.tv\">\n  <metrics>\n    <metric event=\"client:start\" status=\"identifiable\"/>\n  </metrics>\n</privacy>\n"
+                    ),
+                )
+            }
             _ => {
                 let held = signed_in && held(self);
                 reply(
@@ -76,6 +96,14 @@ fn reply(status: u16, body: &str) -> Response {
         status,
         headers: Vec::new(),
         body: body.to_owned(),
+    }
+}
+
+/// A `200` answer of `body`, of the media type `form`.
+fn typed(form: &str, body: &str) -> Response {
+    Response {
+        headers: vec![("Content-Type".to_owned(), form.to_owned())],
+        ..reply(200, body)
     }
 }
 
@@ -109,6 +137,23 @@ fn held(account: &Account) -> bool {
         .held
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// The opt-out `opt_out` not held, as plex.tv read it back with `200`.
+fn read_as(opt_out: &str, answer: &str) -> Unheld {
+    Unheld {
+        opt_out: opt_out.to_owned(),
+        status: Some(200),
+        answer: answer.to_owned(),
+    }
+}
+
+/// What a claimed Plex answers `opt_out` with, plex.tv keeping the account's privacy as
+/// `keeping` says.
+async fn opted_out_where(keeping: Keeping) -> Option<Vec<Unheld>> {
+    let shared = presenting("privacy-formed");
+    let (fake, _) = claimed_and(keeping);
+    plex(&fake, &shared).opt_out().await.ok()
 }
 
 fn unheld(status: Option<u16>, answer: &str) -> Vec<Unheld> {
@@ -270,5 +315,108 @@ async fn a_claim_opts_the_account_out_with_the_token_plex_tv_exchanged_and_a_mis
         assert!(matches!(claimed, Ok(Claim::Restarting(_))));
         assert!(preferences_of(&shared).contains(&format!(r#"PlexOnlineToken="{TOKEN}""#)));
         assert_eq!(held(&account), matches!(keeping, Keeping::Kept));
+    }
+}
+
+#[tokio::test]
+async fn an_opt_out_plex_tv_reads_back_in_xml_is_held_as_its_privacy_attribute_says() {
+    let shared = presenting("privacy-xml-held");
+    let (fake, account) = claimed_and(Keeping::KeptInXml);
+
+    assert_eq!(plex(&fake, &shared).opt_out().await.ok(), Some(Vec::new()));
+    assert!(held(&account));
+}
+
+#[tokio::test]
+async fn an_xml_read_back_holds_an_opt_out_only_where_its_attribute_is_one_or_true() {
+    let playback = "plex.tv reads optOutPlayback back as";
+    let statistics = "plex.tv reads optOutLibraryStats back as";
+    for (body, expected) in [
+        (
+            r#"<privacy optOutPlayback="0" optOutLibraryStats="0" domain="analytics.plex.tv"><metrics><metric event="client:start" status="identifiable"/></metrics></privacy>"#,
+            vec![
+                read_as("optOutPlayback", &format!("{playback} false")),
+                read_as("optOutLibraryStats", &format!("{statistics} false")),
+            ],
+        ),
+        (
+            r#"<privacy optOutPlayback="1" optOutLibraryStats="0"/>"#,
+            vec![read_as(
+                "optOutLibraryStats",
+                &format!("{statistics} false"),
+            )],
+        ),
+        (
+            r#"<privacy optOutPlayback="true" optOutLibraryStats="TRUE"/>"#,
+            vec![read_as(
+                "optOutLibraryStats",
+                &format!("{statistics} neither true nor false"),
+            )],
+        ),
+        (
+            r#"<privacy optOutPlayback="false" optOutLibraryStats="1"/>"#,
+            vec![read_as("optOutPlayback", &format!("{playback} false"))],
+        ),
+        (
+            r#"<privacy><metrics><metric optOutPlayback="1" optOutLibraryStats="1"/></metrics></privacy>"#,
+            vec![
+                read_as("optOutPlayback", &format!("{playback} absent")),
+                read_as("optOutLibraryStats", &format!("{statistics} absent")),
+            ],
+        ),
+    ] {
+        assert_eq!(
+            opted_out_where(Keeping::Typed(XML, body)).await,
+            Some(expected),
+            "{body}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn an_xml_read_back_that_is_not_one_well_formed_privacy_element_holds_neither() {
+    for body in [
+        r#"<privacy optOutPlayback="1" optOutLibraryStats="1"><metrics></privacy>"#,
+        r#"<privacy optOutPlayback="1" optOutLibraryStats="1">"#,
+        r#"<account optOutPlayback="1" optOutLibraryStats="1"/>"#,
+        r#"<privacy optOutPlayback="1" optOutLibraryStats="1"/><privacy optOutPlayback="1" optOutLibraryStats="1"/>"#,
+        r#"held <privacy optOutPlayback="1" optOutLibraryStats="1"/>"#,
+        "",
+    ] {
+        assert_eq!(
+            opted_out_where(Keeping::Typed(XML, body)).await,
+            Some(unheld(Some(200), UNREADABLE)),
+            "{body}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_read_back_whose_media_type_belies_its_body_holds_neither() {
+    for (form, body) in [
+        (
+            "application/json",
+            r#"<privacy optOutPlayback="1" optOutLibraryStats="1"/>"#,
+        ),
+        (XML, r#"{"optOutPlayback":true,"optOutLibraryStats":true}"#),
+    ] {
+        assert_eq!(
+            opted_out_where(Keeping::Typed(form, body)).await,
+            Some(unheld(Some(200), UNREADABLE)),
+            "{form}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_read_back_naming_neither_form_is_read_in_the_one_its_first_byte_opens() {
+    for keeping in [
+        Keeping::Typed(
+            "text/plain",
+            " \n<privacy optOutPlayback=\"1\" optOutLibraryStats=\"1\"/>",
+        ),
+        Keeping::ReadingAs(r#"{"optOutPlayback":true,"optOutLibraryStats":true}"#),
+    ] {
+        assert_eq!(opted_out_where(keeping).await, Some(Vec::new()));
     }
 }
