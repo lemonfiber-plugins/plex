@@ -272,6 +272,10 @@ async fn everything_asked_for_a_member_or_a_device_is_unsupported() {
         .await
         .is_err_and(|why| unsupported(&why)));
     assert!(plex
+        .approve_code("7", "ABCD")
+        .await
+        .is_err_and(|why| unsupported(&why)));
+    assert!(plex
         .picture(Some("7"), "1", Picture::Poster)
         .await
         .is_err_and(|why| unsupported(&why)));

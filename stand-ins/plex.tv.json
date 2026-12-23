@@ -1,0 +1,49 @@
+{
+ "port": 80,
+ "tls": false,
+ "headers": {},
+ "answers": [
+  {
+   "method": "POST",
+   "path": "/api/claim/exchange",
+   "query": "token=claim-recorded-stand-in",
+   "status": 403
+  },
+  {
+   "method": "POST",
+   "path": "/api/v2/pins",
+   "status": 201,
+   "body": {
+    "id": 1938724138,
+    "code": "4YK4",
+    "product": "lemonfiber",
+    "trusted": false,
+    "qr": "https://plex.tv/api/v2/pins/qr/4YK4",
+    "clientIdentifier": "rb2-stand-in-probe",
+    "expiresIn": 2304661695,
+    "createdAt": "2026-12-20T16:11:44Z",
+    "expiresAt": "2099-12-31T23:59:59Z",
+    "authToken": null,
+    "newRegistration": null
+   }
+  },
+  {
+   "method": "GET",
+   "path": "/api/v2/pins/1938724138",
+   "status": 200,
+   "body": {
+    "id": 1938724138,
+    "code": "4YK4",
+    "product": "lemonfiber",
+    "trusted": false,
+    "qr": "https://plex.tv/api/v2/pins/qr/4YK4",
+    "clientIdentifier": "rb2-stand-in-probe",
+    "expiresIn": 2304661695,
+    "createdAt": "2026-12-20T16:11:44Z",
+    "expiresAt": "2099-12-31T23:59:59Z",
+    "authToken": null,
+    "newRegistration": null
+   }
+  }
+ ]
+}

@@ -22,6 +22,7 @@ mod keys;
 mod members;
 mod owning;
 mod preferences;
+mod privacy;
 mod record;
 mod screening;
 mod serving;
@@ -58,6 +59,8 @@ const METADATA: &str = "/library/metadata";
 const TOKEN: &str = "X-Plex-Token";
 
 const ACCEPT: &str = "Accept";
+
+const CONTENT_TYPE: &str = "Content-Type";
 
 const ABSENT: u16 = 404;
 
@@ -132,6 +135,15 @@ impl Plex {
             kept: None,
             opened: None,
             signing: household::Signing::default(),
+        }
+    }
+
+    /// The same Plex, asking plex.tv at `base` rather than at `https://plex.tv`.
+    #[must_use]
+    pub fn asking_plex_tv_at(self, base: impl Into<String>) -> Self {
+        Self {
+            accounts: Endpoint::new(Arc::clone(&self.http), base, PLEX_TV),
+            ..self
         }
     }
 
@@ -228,6 +240,35 @@ impl Plex {
             pinned: None,
             deadline: None,
         }
+    }
+
+    /// plex.tv's answer to `method` at `path`, asked as Plex with `token` and `headers`,
+    /// carrying `body`.
+    async fn asked_of_plex_tv(
+        &self,
+        method: Method,
+        path: &str,
+        token: &str,
+        headers: &[(&str, &str)],
+        body: Option<String>,
+    ) -> Result<Response, Failure> {
+        let mut sent = as_a_server(&self.presenting().await?);
+        sent.push((TOKEN.to_owned(), token.to_owned()));
+        sent.extend(
+            headers
+                .iter()
+                .map(|(name, value)| ((*name).to_owned(), (*value).to_owned())),
+        );
+        self.accounts
+            .send(&Request {
+                method,
+                url: self.accounts.url(path),
+                headers: sent,
+                body,
+                pinned: None,
+                deadline: None,
+            })
+            .await
     }
 
     async fn as_admin(&self, method: Method, path: &str) -> Result<Response, Failure> {

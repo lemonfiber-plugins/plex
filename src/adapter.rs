@@ -25,6 +25,10 @@ pub const UPSTREAM: &str = "Plex Media Server";
 
 include!(concat!(env!("OUT_DIR"), "/fronted.rs"));
 
+/// The variable naming the address plex.tv is asked at, which only a recording sets, to
+/// plex.tv's stand-in.
+pub const PLEX_TV_ADDRESS: &str = "PLEX_TV_ADDRESS";
+
 /// The variable naming how many sign-ins by a code one device may have waiting at once.
 pub const SIGN_INS_PER_DEVICE: &str = "SIGN_INS_PER_DEVICE";
 

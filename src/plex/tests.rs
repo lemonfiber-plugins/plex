@@ -13,6 +13,7 @@ mod encrypting;
 mod furnishing;
 mod keys;
 mod members;
+mod privacy;
 mod references;
 mod screening;
 mod serving;
@@ -22,7 +23,7 @@ pub(super) const BASE: &str = "http://plex:32400";
 
 pub(super) const TOKEN: &str = "the-online-token";
 
-const CODE: &str = "claim-0123456789abcdef";
+pub(super) const CODE: &str = "claim-0123456789abcdef";
 
 const CLIENT: &str = "4f1c2b3a4f1c2b3a4f1c2b3a4f1c2b3a4f1c2b3a";
 
@@ -135,7 +136,7 @@ async fn a_plex_that_does_not_answer_or_answers_with_a_fault_is_settling() {
 }
 
 /// Preferences a fresh Plex writes, naming the identifier it presents to plex.tv.
-fn fresh() -> String {
+pub(super) fn fresh() -> String {
     format!(
         r#"<?xml version="1.0" encoding="utf-8"?>
 <Preferences MachineIdentifier="m" ProcessedMachineIdentifier="{CLIENT}" PlexOnlineToken="" TranscoderTempDirectory="/transcode"/>
@@ -143,16 +144,18 @@ fn fresh() -> String {
     )
 }
 
-fn exchanged(token: &str) -> Answer {
-    Answer::reply(
-        200,
-        format!(
-            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<user><authentication-token>{token}</authentication-token></user>"
-        ),
+/// What plex.tv answers a claim code it exchanges for `token` with.
+pub(super) fn exchange_answer(token: &str) -> String {
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<user><authentication-token>{token}</authentication-token></user>"
     )
 }
 
-fn preferences_of(shared: &Shared) -> String {
+fn exchanged(token: &str) -> Answer {
+    Answer::reply(200, exchange_answer(token))
+}
+
+pub(super) fn preferences_of(shared: &Shared) -> String {
     let at = SUPPORT
         .iter()
         .fold(shared.path().to_path_buf(), |at, step| at.join(step))
@@ -192,6 +195,22 @@ async fn an_open_plex_is_claimed_by_exchanging_the_code_and_writing_the_token_it
     assert!(exchange.is_some_and(|asked| asked
         .headers
         .contains(&("X-Plex-Client-Identifier".to_owned(), CLIENT.to_owned()))));
+}
+
+#[tokio::test]
+async fn plex_tv_is_asked_at_the_address_it_is_given() {
+    let shared = Shared::holding("elsewhere", Some(&fresh()));
+    let fake = Fake::by_rules(vec![
+        (None, "/identity", identity(false)),
+        (Some(Method::Post), "/api/claim/exchange", exchanged(TOKEN)),
+    ]);
+    let plex = plex(&fake, &shared).asking_plex_tv_at("http://plex.tv:80");
+
+    assert!(matches!(plex.claim().await, Ok(Claim::Restarting(_))));
+    assert!(fake
+        .requests()
+        .iter()
+        .any(|asked| asked.url == format!("http://plex.tv:80/api/claim/exchange?token={CODE}")));
 }
 
 #[tokio::test]

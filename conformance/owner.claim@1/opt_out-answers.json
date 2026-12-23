@@ -1,0 +1,13 @@
+{
+  "recorded_from": "docker.io/plexinc/pms-docker@sha256:e0ab27395614a8e1a4fdf84c6bc60ac664915cfdde70c52d030c7728a1c48e14",
+  "note": "Plex is still open after the stand-in code was refused, so it keeps no token for an account, and the adapter answers for each opt-out that plex.tv was not asked.",
+  "request": {"method": "POST", "path": "/lemonfiber/owner.claim/v1/opt_out", "accept": "application/json"},
+  "response": {
+    "status": 200,
+    "headers": {"content-type": "application/json"},
+    "json": [
+      {"answer": "Plex is not claimed by the account whose token it keeps, so plex.tv was not asked", "opt_out": "optOutPlayback", "status": null},
+      {"answer": "Plex is not claimed by the account whose token it keeps, so plex.tv was not asked", "opt_out": "optOutLibraryStats", "status": null}
+    ]
+  }
+}

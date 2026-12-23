@@ -48,6 +48,10 @@ async fn serve(settings: &Settings) -> Result<(), String> {
     )
     .keeping_records_in(&settings.configuration)
     .signing_in_under(sign_ins, Arc::new(lemonfiber_random::Os));
+    let plex = match env(plex_adapter::adapter::PLEX_TV_ADDRESS) {
+        Some(address) => plex.asking_plex_tv_at(address),
+        None => plex,
+    };
     let listener = tokio::net::TcpListener::bind(&settings.listen)
         .await
         .map_err(|why| format!("{} could not be listened on: {why}", settings.listen))?;

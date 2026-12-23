@@ -5,3 +5,5 @@ config
 conformance
 recordings
 tests
+recording
+stand-ins

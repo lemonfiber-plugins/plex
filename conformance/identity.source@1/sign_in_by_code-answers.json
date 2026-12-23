@@ -5,6 +5,6 @@
   "response": {
     "status": 200,
     "headers": {"content-type": "application/json"},
-    "json": {"approve_at": "https://plex.tv/link", "code": "6FP9", "id": "<redacted>", "lapses_at": 1794865488}
+    "json": {"approve_at": "https://plex.tv/link", "code": "4YK4", "id": "<redacted>", "lapses_at": 4102444799}
   }
 }

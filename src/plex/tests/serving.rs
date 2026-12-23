@@ -2,8 +2,10 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_ports::http::Method;
 use lemonfiber_ports::media::TitleKind;
 use lemonfiber_ports::service::{
-    Allowing as _, Failure, Fronted as _, Library as _, Recounting as _, Upkeep as _,
+    Allowing as _, Failure, Fronted as _, Library as _, Recounting as _, Reporting as _,
+    Upkeep as _,
 };
+use lemonfiber_ports::Instant;
 
 use super::{asked, plex, Shared, TOKEN};
 
@@ -164,5 +166,20 @@ async fn events_are_unsupported_and_ask_plex_nothing() {
     let plex = plex(&fake, &shared);
 
     assert!(unsupported(&plex.events(None, None, None, None).await));
+    assert!(fake.requests().is_empty());
+}
+
+#[tokio::test]
+async fn sessions_and_plays_are_unsupported_and_ask_plex_nothing() {
+    let shared = Shared::claimed("unsupported-reporting");
+    let fake = Fake::silent();
+    let plex = plex(&fake, &shared);
+
+    assert!(unsupported(&plex.sessions().await));
+    assert!(unsupported(
+        &plex
+            .played(Instant::of(std::time::SystemTime::UNIX_EPOCH), 5)
+            .await
+    ));
     assert!(fake.requests().is_empty());
 }
