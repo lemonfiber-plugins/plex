@@ -1,0 +1,10 @@
+{
+  "recorded_from": "docker.io/plexinc/pms-docker@sha256:e0ab27395614a8e1a4fdf84c6bc60ac664915cfdde70c52d030c7728a1c48e14",
+  "note": "The adapter reports none of Plex's sessions, so it answers unsupported.",
+  "request": {"method": "POST", "path": "/lemonfiber/media.serve/v1/sessions", "accept": "application/json"},
+  "response": {
+    "status": 500,
+    "headers": {"content-type": "application/problem+json"},
+    "json": {"detail": "Plex's sessions and plays are not reported by this adapter", "type": "unsupported"}
+  }
+}
