@@ -148,10 +148,10 @@ fn read_as(opt_out: &str, answer: &str) -> Unheld {
     }
 }
 
-/// What a claimed Plex answers `opt_out` with, plex.tv keeping the account's privacy as
-/// `keeping` says.
-async fn opted_out_where(keeping: Keeping) -> Option<Vec<Unheld>> {
-    let shared = presenting("privacy-formed");
+/// What a claimed Plex, configured under `name`, answers `opt_out` with, plex.tv keeping
+/// the account's privacy as `keeping` says.
+async fn opted_out_where(name: &str, keeping: Keeping) -> Option<Vec<Unheld>> {
+    let shared = presenting(name);
     let (fake, _) = claimed_and(keeping);
     plex(&fake, &shared).opt_out().await.ok()
 }
@@ -366,7 +366,7 @@ async fn an_xml_read_back_holds_an_opt_out_only_where_its_attribute_is_one_or_tr
         ),
     ] {
         assert_eq!(
-            opted_out_where(Keeping::Typed(XML, body)).await,
+            opted_out_where("privacy-xml-read", Keeping::Typed(XML, body)).await,
             Some(expected),
             "{body}"
         );
@@ -384,7 +384,7 @@ async fn an_xml_read_back_that_is_not_one_well_formed_privacy_element_holds_neit
         "",
     ] {
         assert_eq!(
-            opted_out_where(Keeping::Typed(XML, body)).await,
+            opted_out_where("privacy-xml-malformed", Keeping::Typed(XML, body)).await,
             Some(unheld(Some(200), UNREADABLE)),
             "{body}"
         );
@@ -401,7 +401,7 @@ async fn a_read_back_whose_media_type_belies_its_body_holds_neither() {
         (XML, r#"{"optOutPlayback":true,"optOutLibraryStats":true}"#),
     ] {
         assert_eq!(
-            opted_out_where(Keeping::Typed(form, body)).await,
+            opted_out_where("privacy-belied", Keeping::Typed(form, body)).await,
             Some(unheld(Some(200), UNREADABLE)),
             "{form}"
         );
@@ -417,6 +417,9 @@ async fn a_read_back_naming_neither_form_is_read_in_the_one_its_first_byte_opens
         ),
         Keeping::ReadingAs(r#"{"optOutPlayback":true,"optOutLibraryStats":true}"#),
     ] {
-        assert_eq!(opted_out_where(keeping).await, Some(Vec::new()));
+        assert_eq!(
+            opted_out_where("privacy-sniffed", keeping).await,
+            Some(Vec::new())
+        );
     }
 }
