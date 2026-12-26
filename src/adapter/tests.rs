@@ -65,7 +65,7 @@ fn it_speaks_the_claim_the_media_server_and_the_household_contracts_and_names_th
     let said = about();
     assert_eq!(
         said.speaks,
-        ["owner.claim@1", "media.serve@1", "identity.source@1"]
+        ["owner.claim@1.2", "media.serve@1", "identity.source@1"]
     );
     assert_eq!(said.upstream, UPSTREAM);
     assert_eq!(

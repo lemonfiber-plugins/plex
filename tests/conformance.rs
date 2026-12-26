@@ -1,5 +1,5 @@
-//! Every conformance recording, held to the one judge the core reads recordings with, and
-//! the release the adapter says they were taken from.
+//! Every conformance recording, held to the one judge the core reads recordings with, the
+//! release the adapter says they were taken from, and the contracts it says it speaks.
 
 use std::path::PathBuf;
 
@@ -71,4 +71,25 @@ fn the_adapter_names_the_release_and_digest_its_recordings_were_taken_from() {
             .collect::<Vec<_>>(),
         [(text(&upstream, "tag"), text(&upstream, "digest"))]
     );
+}
+
+#[test]
+fn the_adapter_says_it_speaks_each_contract_exactly_as_the_manifest_names_it() {
+    let speakers: Vec<Vec<String>> = services()
+        .iter()
+        .filter_map(|one| one.get("speaks").and_then(toml::Value::as_array))
+        .map(|speaks| {
+            speaks
+                .iter()
+                .filter_map(toml::Value::as_str)
+                .map(str::to_owned)
+                .collect()
+        })
+        .collect();
+    assert_eq!(speakers.len(), 1, "{speakers:?}");
+    let declared: std::collections::BTreeSet<String> = speakers.into_iter().flatten().collect();
+    let said: std::collections::BTreeSet<String> =
+        plex_adapter::adapter::about().speaks.into_iter().collect();
+    assert!(!declared.is_empty());
+    assert_eq!(said, declared);
 }

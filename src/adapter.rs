@@ -58,12 +58,20 @@ pub fn sign_ins(per_device: Option<&str>, in_all: Option<&str>) -> Result<SignIn
     })
 }
 
-/// What this adapter says it is: the contracts it speaks and the release it supports.
+/// The minor of `owner.claim@1` this adapter answers up to: `opt_out`'s.
+pub const CLAIM_MINOR: u32 = 2;
+
+/// What this adapter says it is: the contracts it speaks, each as `plugin.toml` names it,
+/// and the release it supports.
 #[must_use]
 pub fn about() -> About {
     About {
         speaks: vec![
-            lemonfiber_contract::spoken(owner::claim::CAPABILITY, owner::claim::MAJOR),
+            lemonfiber_contract::spoken_at(
+                owner::claim::CAPABILITY,
+                owner::claim::MAJOR,
+                CLAIM_MINOR,
+            ),
             lemonfiber_contract::spoken(media::serve::CAPABILITY, media::serve::MAJOR),
             lemonfiber_contract::spoken(identity::source::CAPABILITY, identity::source::MAJOR),
         ],
