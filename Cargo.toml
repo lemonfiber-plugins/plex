@@ -20,7 +20,7 @@ lemonfiber-contract = { git = "https://github.com/lemonfiber/lemonfiber", rev = 
 lemonfiber-pinned = { git = "https://github.com/lemonfiber/lemonfiber", rev = "e1984960901177fa0cc53bf6b5e9bb4b9f10b3f9" }
 lemonfiber-ports = { git = "https://github.com/lemonfiber/lemonfiber", rev = "e1984960901177fa0cc53bf6b5e9bb4b9f10b3f9" }
 lemonfiber-random = { git = "https://github.com/lemonfiber/lemonfiber", rev = "e1984960901177fa0cc53bf6b5e9bb4b9f10b3f9" }
-quick-xml = "0.42"
+quick-xml = "0.43"
 reqwest = { version = "0.13", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
