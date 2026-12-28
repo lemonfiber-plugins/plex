@@ -8,6 +8,7 @@ yanked = "deny"
 multiple-versions = "deny"
 skip = [
   { crate = "syn@2", reason = "jni's macros, under reqwest's platform verifier on Android, are on the 2.x line" },
+  { crate = "windows-link@0.2", reason = "jni and windows-sys 0.61 are on the 0.2 line" },
   { crate = "windows-sys@0.52", reason = "ring and errno, under tokio, are on the 0.52 line" },
   { crate = "getrandom@0.2", reason = "ring, under the core's contract crate, is on the 0.2 line" },
 ]
