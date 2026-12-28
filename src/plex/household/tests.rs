@@ -791,6 +791,29 @@ async fn an_age_limit_for_a_member_holding_no_share_is_refused_before_anything_i
 }
 
 #[tokio::test]
+async fn whoever_administers_the_home_is_never_switched_off_limited_or_taken_away() {
+    let shared = claimed("household-owner");
+    let fake = household(Vec::new());
+    let plex = plex(&fake, &shared);
+    let allowed = Allowed {
+        libraries: Some(Vec::new()),
+        age_limit: None,
+        unrated: None,
+    };
+
+    for outcome in [
+        plex.suspend("1").await,
+        plex.withdraw("1").await,
+        plex.unclaim("1").await,
+        plex.allow("1", &allowed).await,
+        plex.claimable("1", &allowed).await,
+    ] {
+        assert!(refused_naming(outcome, "administers the Plex Home"));
+    }
+    assert!(written(&fake).is_empty());
+}
+
+#[tokio::test]
 async fn suspending_a_member_keeps_their_share_and_limit_and_admits_nothing_until_allowed_again() {
     let shared = claimed("household-suspend");
     let fake = household(Vec::new());

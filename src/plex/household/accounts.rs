@@ -10,6 +10,9 @@ use serde::Deserialize;
 use super::super::keys::{attributes, FLAGGED, HOME_USERS, TITLED};
 use super::super::Plex;
 
+const ADMINISTERS: &str = "that account administers the Plex Home, so it cannot be switched off, \
+     limited or taken away here, and nothing was changed";
+
 const FRIENDS: &str = "/api/v2/friends";
 
 /// How plex.tv names a share somebody took up, and one still waiting for them.
@@ -231,9 +234,22 @@ impl Plex {
 
     /// Every member of the household this server `machine` serves.
     pub(super) async fn household_of(&self, machine: &str) -> Result<Vec<Account>, Failure> {
+        self.home_and_household(machine)
+            .await
+            .map(|(_, household)| household)
+    }
+
+    /// The id of the account that administers the Home, and every member of the household this
+    /// server `machine` serves, which it is none of.
+    async fn home_and_household(
+        &self,
+        machine: &str,
+    ) -> Result<(Option<String>, Vec<Account>), Failure> {
         let made = self.kept()?.read().map_err(|why| self.unkept(&why))?;
         let response = self.as_owner(Method::Get, HOME_USERS, None).await?;
         let home = home_accounts(&response.body);
+        let mut administering = home.iter().filter(|account| account.administrator);
+        let administrator = administering.next().map(|account| account.id.clone());
         let ours = |id: &str, title: &str, managed: bool| {
             made.holds(id) || (managed && title.starts_with(TITLED))
         };
@@ -283,19 +299,23 @@ impl Plex {
                 });
             }
         }
-        Ok(household)
+        Ok((administrator, household))
     }
 
     /// The member `id` of the household this server `machine` serves, refused where there
-    /// is none.
+    /// is none, and by name where it administers the Home.
     pub(super) async fn member_of(&self, machine: &str, id: &str) -> Result<Account, Failure> {
-        self.household_of(machine)
-            .await?
+        let (administrator, household) = self.home_and_household(machine).await?;
+        household
             .into_iter()
             .find(|account| account.id == id)
             .ok_or_else(|| {
                 self.accounts
-                    .refused("no member of the household Plex serves has that id")
+                    .refused(if administrator.as_deref() == Some(id) {
+                        ADMINISTERS
+                    } else {
+                        "no member of the household Plex serves has that id"
+                    })
             })
     }
 }
