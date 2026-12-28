@@ -117,51 +117,10 @@ service         = "plex"
 hostname        = "plex"
 dashboard_group = "Watch"
 
-# ─── The first-run flow ──────────────────────────────────────────────────────
-#
-# One captured value reaches two destinations, one of them a service this plugin
-# did not install. Every recipe written before this one would have made the pair
-# analysis a check over an empty set.
-
-[[recipe]]
-id    = "furnish"
-title = "Point the claimed server at the library the stack already fills"
-on    = "claim"
-why   = """
-Once the adapter has claimed Plex, Plex keeps the token of the account that \
-claimed it, and making the libraries and telling the request service which Plex \
-serves them both take that token, so the two are one flow rather than two.\
-"""
-
-[[recipe.step]]
-id      = "read-the-token"
-call    = { method = "GET", to = "plex", path = "/:/prefs" }
-expect  = { status = 200 }
-capture = [{ name = "plex_token", from = "xml.PlexOnlineToken", origin = "stack-service" }]
-
-[[recipe.step]]
-id     = "make-the-libraries"
-call   = { method = "POST", to = "plex", path = "/library/sections", headers = { "X-Plex-Token" = "{{plex_token}}" } }
-expect = { status = 200 }
-
-[[recipe.step]]
-id     = "tell-the-request-service"
-call   = { method = "POST", to = "seerr", path = "/api/v1/settings/plex", headers = { "X-Api-Key" = "{{plex_token}}" } }
-expect = { status = 200 }
-
-[[recipe.pair]]
-value = "plex_token"
-to    = "plex"
-
-[[recipe.pair]]
-value   = "plex_token"
-to      = "seerr"
-release = "The request service signs the household in through Plex, so it is handed the token Plex keeps for the account that claimed it"
-
 # ─── What is held, and what bundled thing changes ────────────────────────────
 
-# One declaration per value held: the claim code the operator types, which the
-# adapter claims Plex with, and the token Plex hands back to the first-run flow.
+# The claim code the operator types, which the adapter claims Plex with. The token Plex
+# keeps once it is claimed is read from Plex by the adapter, and lemonfiber holds none.
 [[secret]]
 id            = "claim"
 of            = "plex"
@@ -169,18 +128,13 @@ why           = "The code plex.tv shows the operator at plex.tv/claim, which cla
 lapses_s      = 240
 recorded_with = "claim-recorded-stand-in"
 
-[[secret]]
-id  = "plex_token"
-of  = "plex"
-why = "The request service signs the household in through Plex"
-
 [[override]]
 id  = "homepage.services.jellyfin"
 why = "The front door's Watch group points at Jellyfin, and after this install it is not what serves the library"
 
 [[override]]
 id  = "seerr.settings.plex"
-why = "The request service is told which Plex serves the library, and signs the household in through it"
+why = "lemonfiber links the request service to the Plex that serves the library, through the request gate"
 
 # Note what the override is not: it does not remove Jellyfin, stop it, or touch
 # its data. It changes which service one front-door entry points at, which is
@@ -213,15 +167,10 @@ action = "In Plex, turn off Remote Access"
 why    = "Reaching the library from away is lemonfiber's to arrange, so that there is one door and one place it is described."
 
 # ─── What this needs of lemonfiber ───────────────────────────────────────────
-#
-# `recipe.run` is what makes a build that cannot run the flow above refuse this
-# manifest by naming that capability, rather than parsing the block and skipping
-# it — which would install a Plex nobody claimed and nothing was told about.
 
 [requires]
 capabilities = [
     "doctor.contribute",
-    "recipe.run",
 ]
 
 # ─── Proofs ──────────────────────────────────────────────────────────────────
