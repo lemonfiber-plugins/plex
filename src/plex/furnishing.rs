@@ -7,16 +7,24 @@
 //! A Plex still starting answers its health check, and refuses every library with the same
 //! status as a folder it does not take. It names what it is starting at `/identity` until it
 //! is done, so it is asked there first, and one still starting counts as not answering yet.
+//!
+//! Plex makes a library of a folder it does not see as readily as of one it does, so it is
+//! asked first which folders it sees beside it.
 
 use std::time::Duration;
 
 use async_trait::async_trait;
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine as _;
 use lemonfiber_adapter_kit::endpoint::form_encoded;
 use lemonfiber_ports::http::Method;
 use lemonfiber_ports::service::{Failure, FiledAt, Furnished, Furnishing};
 use serde::Deserialize;
 
 use super::{Plex, Wrapped, IDENTITY, PREFS, SERVICE};
+
+/// Where Plex answers what it sees in a folder, named by its path in base64.
+const BROWSE: &str = "/services/browse/";
 
 const SECTIONS: &str = "/library/sections";
 
@@ -81,6 +89,13 @@ struct Starting {
     state: Option<String>,
 }
 
+/// The folders Plex sees in one it was asked about.
+#[derive(Deserialize, Default)]
+struct Seen {
+    #[serde(rename = "Path", default)]
+    folders: Vec<Location>,
+}
+
 #[derive(Deserialize, Default)]
 struct Sections {
     #[serde(rename = "Directory", default)]
@@ -132,6 +147,24 @@ impl Plex {
         Ok(identity.container.state.is_none())
     }
 
+    /// Whether Plex, once it has started, sees `folder`: by what it sees in the one above it.
+    async fn sees(&self, folder: &str) -> Result<bool, Failure> {
+        self.started().await?;
+        let folder = folder.trim_end_matches('/');
+        let above = folder.rsplit_once('/').map_or("/", |(above, _)| above);
+        let named = STANDARD
+            .encode(above)
+            .replace('+', "%2B")
+            .replace('/', "%2F");
+        let seen: Seen = self
+            .read(
+                &format!("{BROWSE}{named}?includeFiles=0"),
+                "which folders Plex sees could not be read",
+            )
+            .await?;
+        Ok(seen.folders.iter().any(|one| one.path == folder))
+    }
+
     /// Set Plex to find by itself what lands in its libraries.
     async fn looking(&self) -> Result<(), Failure> {
         self.done(Method::Put, &format!("{PREFS}?{}", form_encoded(&LOOKING)))
@@ -170,8 +203,8 @@ impl Furnishing for Plex {
             let held = match TAKEN.iter().find(|kind| kind.media_type == one.media_type) {
                 None => false,
                 Some(_) if sections.reads(&one.folder) => true,
+                Some(_) if !self.sees(&one.folder).await? => false,
                 Some(kind) => {
-                    self.started().await?;
                     if sections.directories.is_empty() {
                         self.looking().await?;
                     }
