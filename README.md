@@ -19,7 +19,9 @@ and signs the household in through Plex.
   its internal TLS port with the certificate lemonfiber makes for it. A Plex
   that holds no library yet is set to watch its folders and to look over them
   every twelve hours before its first is added; one that holds any keeps its own
-  settings. It tells a guard in front of Plex which paths serve an item's bytes,
+  settings. Linux watches only so many folders at once, so a large library can
+  hold more than Plex may watch: what lands in one it does not watch is found
+  when Plex next looks over the library. It tells a guard in front of Plex which paths serve an item's bytes,
   and answers the guard whether a member may have them by asking Plex with that
   member's own token. It answers lemonfiber who the household is: the Home of
   the account that claimed Plex and the accounts its libraries are shared with.
