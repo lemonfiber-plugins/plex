@@ -11,6 +11,11 @@ const STARTED: &str = r#"{"MediaContainer":{"size":0,"claimed":true}}"#;
 const STARTING: &str =
     r#"{"MediaContainer":{"size":0,"claimed":true,"startState":"startingPlugins"}}"#;
 
+/// What Plex answers of the folder above the media folders, asked for in base64.
+const BROWSED: &str = "/services/browse/L2RhdGEvbWVkaWE=?includeFiles=0";
+
+const SEEN: &str = r#"{"MediaContainer":{"size":4,"Path":[{"path":"/data/media/movies"},{"path":"/data/media/tv"},{"path":"/data/media/music"},{"path":"/data/media/comics"}]}}"#;
+
 const FILMS_HELD: &str = r#"{"MediaContainer":{"size":1,"Directory":[{"key":"1","type":"movie","title":"Films","Location":[{"id":1,"path":"/data/media/movies/"}]}]}}"#;
 
 fn filed(media_type: &str) -> FiledAt {
@@ -56,6 +61,7 @@ async fn a_library_is_added_for_each_media_type_plex_takes_and_none_for_another(
     let shared = Shared::claimed("furnish-added");
     let fake = Fake::by_route(vec![
         (Method::Get, "/identity", Answer::reply(200, STARTED)),
+        (Method::Get, BROWSED, Answer::reply(200, SEEN)),
         (
             Method::Get,
             "/library/sections",
@@ -99,6 +105,7 @@ async fn a_folder_a_library_already_reads_is_held_and_nothing_is_added_or_change
     let shared = Shared::claimed("furnish-held");
     let fake = Fake::by_route(vec![
         (Method::Get, "/identity", Answer::reply(200, STARTED)),
+        (Method::Get, BROWSED, Answer::reply(200, SEEN)),
         (
             Method::Get,
             "/library/sections",
@@ -123,6 +130,7 @@ async fn a_folder_plex_refuses_is_answered_not_held() {
     let shared = Shared::claimed("furnish-refused");
     let fake = Fake::by_route(vec![
         (Method::Get, "/identity", Answer::reply(200, STARTED)),
+        (Method::Get, BROWSED, Answer::reply(200, SEEN)),
         (
             Method::Get,
             "/library/sections",
@@ -143,6 +151,7 @@ async fn a_plex_failing_to_add_a_library_is_a_failure_not_an_answer() {
     let shared = Shared::claimed("furnish-failed");
     let fake = Fake::by_route(vec![
         (Method::Get, "/identity", Answer::reply(200, STARTED)),
+        (Method::Get, BROWSED, Answer::reply(200, SEEN)),
         (
             Method::Get,
             "/library/sections",
@@ -174,6 +183,7 @@ async fn a_plex_holding_no_library_is_set_to_look_by_itself_once_before_its_firs
     let shared = Shared::claimed("furnish-looking");
     let fake = Fake::by_route(vec![
         (Method::Get, "/identity", Answer::reply(200, STARTED)),
+        (Method::Get, BROWSED, Answer::reply(200, SEEN)),
         (
             Method::Get,
             "/library/sections",
@@ -202,8 +212,10 @@ async fn a_plex_holding_no_library_is_set_to_look_by_itself_once_before_its_firs
         [
             Method::Get,
             Method::Get,
+            Method::Get,
             Method::Put,
             Method::Post,
+            Method::Get,
             Method::Get,
             Method::Post
         ]
@@ -215,6 +227,7 @@ async fn a_plex_holding_a_library_is_given_another_and_its_settings_are_left_alo
     let shared = Shared::claimed("furnish-left-alone");
     let fake = Fake::by_route(vec![
         (Method::Get, "/identity", Answer::reply(200, STARTED)),
+        (Method::Get, BROWSED, Answer::reply(200, SEEN)),
         (
             Method::Get,
             "/library/sections",
@@ -237,6 +250,7 @@ async fn a_plex_refusing_to_look_by_itself_is_given_no_library() {
     let shared = Shared::claimed("furnish-not-looking");
     let fake = Fake::by_route(vec![
         (Method::Get, "/identity", Answer::reply(200, STARTED)),
+        (Method::Get, BROWSED, Answer::reply(200, SEEN)),
         (
             Method::Get,
             "/library/sections",
@@ -285,6 +299,7 @@ async fn a_plex_that_finishes_starting_meanwhile_is_given_its_library() {
                 Answer::reply(200, STARTED),
             ],
         ),
+        (Method::Get, BROWSED, vec![Answer::reply(200, SEEN)]),
         (
             Method::Get,
             "/library/sections",
@@ -326,4 +341,75 @@ async fn a_plex_that_does_not_say_whether_it_has_started_is_given_nothing() {
         assert!(plex.furnish(&[filed("tv")]).await.is_err());
         assert!(added(&fake).is_empty());
     }
+}
+
+#[tokio::test]
+async fn a_folder_plex_does_not_see_is_answered_not_held_and_given_no_library() {
+    let shared = Shared::claimed("furnish-unseen");
+    let others = r#"{"MediaContainer":{"size":2,"Path":[{"path":"/data/media/tv-old"},{"path":"/data/media/movies"}]}}"#;
+    let nothing = r#"{"MediaContainer":{"size":0}}"#;
+    for seen in [others, nothing] {
+        let fake = Fake::by_route(vec![
+            (Method::Get, "/identity", Answer::reply(200, STARTED)),
+            (Method::Get, BROWSED, Answer::reply(200, seen)),
+            (
+                Method::Get,
+                "/library/sections",
+                Answer::reply(200, NONE_HELD),
+            ),
+        ]);
+        let plex = plex(&fake, &shared);
+
+        let answer = plex.furnish(&[filed("tv")]).await;
+
+        assert_eq!(answer.ok(), Some(vec![held("tv", false)]));
+        assert!(added(&fake).is_empty());
+        assert!(set(&fake).is_empty());
+    }
+}
+
+#[tokio::test]
+async fn a_plex_that_does_not_say_what_it_sees_is_given_no_library() {
+    let shared = Shared::claimed("furnish-unsaid-seen");
+    let fake = Fake::by_route(vec![
+        (Method::Get, "/identity", Answer::reply(200, STARTED)),
+        (Method::Get, BROWSED, Answer::reply(500, "")),
+        (
+            Method::Get,
+            "/library/sections",
+            Answer::reply(200, NONE_HELD),
+        ),
+    ]);
+    let plex = plex(&fake, &shared);
+
+    assert!(plex.furnish(&[filed("tv")]).await.is_err());
+    assert!(added(&fake).is_empty());
+}
+
+#[tokio::test]
+async fn a_folder_whose_name_does_not_fit_an_address_in_base64_is_asked_about_all_the_same() {
+    let shared = Shared::claimed("furnish-odd");
+    let fake = Fake::by_route(vec![
+        (Method::Get, "/identity", Answer::reply(200, STARTED)),
+        (
+            Method::Get,
+            "/services/browse/L2RhPz8%2BPz8%2F?",
+            Answer::reply(200, NONE_HELD),
+        ),
+        (
+            Method::Get,
+            "/library/sections",
+            Answer::reply(200, NONE_HELD),
+        ),
+    ]);
+    let plex = plex(&fake, &shared);
+    let odd = FiledAt {
+        media_type: "tv".to_owned(),
+        folder: "/da??>???/tv/".to_owned(),
+    };
+
+    assert_eq!(
+        plex.furnish(&[odd]).await.ok(),
+        Some(vec![held("tv", false)])
+    );
 }
