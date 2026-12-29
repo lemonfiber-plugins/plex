@@ -1,0 +1,26 @@
+name: probe-mounted
+on:
+  push:
+    branches: ['probe/plex-mounted*']
+permissions:
+  contents: read
+jobs:
+  live:
+    name: ${{ matrix.how }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        how: [once]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          sudo apt-get update -q > /dev/null && sudo apt-get install -yq ffmpeg > /dev/null
+          sudo mkdir -p /srv/here && sudo chown "$(id -u):$(id -g)" /srv/here
+      - env:
+          HOW: ${{ matrix.how }}
+        run: python3 -u probe/mounted.py docker.io/plexinc/pms-docker@sha256:e0ab27395614a8e1a4fdf84c6bc60ac664915cfdde70c52d030c7728a1c48e14
