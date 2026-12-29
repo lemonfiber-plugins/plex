@@ -11,9 +11,7 @@ use lemonfiber_ports::http::Method;
 use lemonfiber_ports::service::{Applied, Encrypting, Failure};
 use serde::Deserialize;
 
-use super::{Plex, PORT};
-
-const PREFS: &str = "/:/prefs";
+use super::{Plex, PORT, PREFS};
 
 const CERTIFICATE_PATH: &str = "customCertificatePath";
 
