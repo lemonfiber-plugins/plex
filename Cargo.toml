@@ -30,6 +30,7 @@ tokio = { version = "1", features = ["fs", "macros", "net", "rt-multi-thread", "
 toml = "1.1"
 
 [dev-dependencies]
+tokio = { version = "1", features = ["test-util"] }
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json"] }
 tower = { version = "0.5", default-features = false, features = ["util"] }
 lemonfiber-fixtures = { git = "https://github.com/lemonfiber/lemonfiber", rev = "e1984960901177fa0cc53bf6b5e9bb4b9f10b3f9" }

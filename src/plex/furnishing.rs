@@ -3,6 +3,12 @@
 //! removed. Plex watches its folders for changes, and looks over them on a schedule, for
 //! every library or for none, so a Plex holding no library yet is set to do both and one
 //! holding any is left as it is.
+//!
+//! A Plex still starting answers its health check, and refuses every library with the same
+//! status as a folder it does not take. It names what it is starting at `/identity` until it
+//! is done, so it is asked there first, and one still starting counts as not answering yet.
+
+use std::time::Duration;
 
 use async_trait::async_trait;
 use lemonfiber_adapter_kit::endpoint::form_encoded;
@@ -10,11 +16,18 @@ use lemonfiber_ports::http::Method;
 use lemonfiber_ports::service::{Failure, FiledAt, Furnished, Furnishing};
 use serde::Deserialize;
 
-use super::{Plex, PREFS};
+use super::{Plex, Wrapped, IDENTITY, PREFS, SERVICE};
 
 const SECTIONS: &str = "/library/sections";
 
 const LANGUAGE: &str = "en-US";
+
+/// How long passes between two questions whether Plex has started.
+const BETWEEN: Duration = Duration::from_secs(1);
+
+/// How often that is asked before Plex counts as not answering yet: well within the half
+/// minute the core waits for an answer.
+const ASKS: usize = 20;
 
 const REFUSED_THE_FOLDER: std::ops::Range<u16> = 400..500;
 
@@ -61,6 +74,13 @@ const TAKEN: [Kind; 3] = [
     },
 ];
 
+/// What Plex says it is still starting, absent once it has started.
+#[derive(Deserialize)]
+struct Starting {
+    #[serde(rename = "startState")]
+    state: Option<String>,
+}
+
 #[derive(Deserialize, Default)]
 struct Sections {
     #[serde(rename = "Directory", default)]
@@ -88,6 +108,30 @@ impl Sections {
 }
 
 impl Plex {
+    /// That Plex has started, once it says so, or that it is not answering yet.
+    async fn started(&self) -> Result<(), Failure> {
+        for _ in 0..ASKS {
+            if self.has_started().await? {
+                return Ok(());
+            }
+            tokio::time::sleep(BETWEEN).await;
+        }
+        Err(Failure::Unavailable {
+            service: SERVICE.to_owned(),
+        })
+    }
+
+    async fn has_started(&self) -> Result<bool, Failure> {
+        let response = self
+            .endpoint
+            .send(&self.request(Method::Get, IDENTITY, None))
+            .await?;
+        let identity: Wrapped<Starting> = self
+            .endpoint
+            .decode(&response, "whether Plex has started could not be read")?;
+        Ok(identity.container.state.is_none())
+    }
+
     /// Set Plex to find by itself what lands in its libraries.
     async fn looking(&self) -> Result<(), Failure> {
         self.done(Method::Put, &format!("{PREFS}?{}", form_encoded(&LOOKING)))
@@ -127,6 +171,7 @@ impl Furnishing for Plex {
                 None => false,
                 Some(_) if sections.reads(&one.folder) => true,
                 Some(kind) => {
+                    self.started().await?;
                     if sections.directories.is_empty() {
                         self.looking().await?;
                     }
