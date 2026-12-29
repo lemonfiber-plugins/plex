@@ -344,6 +344,23 @@ async fn an_invitation_shares_every_library_closed_until_its_account_is_made_cla
 }
 
 #[tokio::test]
+async fn an_invitation_says_whether_plex_tv_calls_its_share_accepted() {
+    let shared = claimed("household-invite-accepted");
+    for accepted in [true, false] {
+        let share = serde_json::json!({ "id": 506, "invitedId": 95, "accepted": accepted });
+        let fake = household(vec![(
+            Some(Method::Post),
+            "https://plex.tv/api/v2/shared_servers",
+            Answer::reply(201, share.to_string()),
+        )]);
+
+        let invited = plex(&fake, &shared).invite("new@example.org").await;
+
+        assert_eq!(invited.ok().map(|member| member.claimed), Some(accepted));
+    }
+}
+
+#[tokio::test]
 async fn an_invitation_naming_nobody_or_answered_without_an_account_is_refused() {
     let shared = claimed("household-invite-empty");
     let fake = household(Vec::new());
