@@ -22,6 +22,18 @@ fn held(media_type: &str, held: bool) -> Furnished {
     }
 }
 
+/// Each change of its settings Plex was asked for, by the query it was asked with.
+fn set(fake: &Fake) -> Vec<String> {
+    asked(fake)
+        .into_iter()
+        .filter(|(method, _, _)| *method == Method::Put)
+        .map(|(_, path, token)| {
+            assert_eq!(token.as_deref(), Some(TOKEN));
+            path
+        })
+        .collect()
+}
+
 /// Each library Plex was asked to add, by the query it was asked with.
 fn added(fake: &Fake) -> Vec<String> {
     asked(fake)
@@ -43,6 +55,7 @@ async fn a_library_is_added_for_each_media_type_plex_takes_and_none_for_another(
             "/library/sections",
             Answer::reply(200, NONE_HELD),
         ),
+        (Method::Put, "/:/prefs?", Answer::reply(200, "")),
         (Method::Post, "/library/sections?", Answer::reply(201, "")),
     ]);
     let plex = plex(&fake, &shared);
@@ -84,6 +97,7 @@ async fn a_folder_a_library_already_reads_is_held_and_nothing_is_added_or_change
             "/library/sections",
             Answer::reply(200, FILMS_HELD),
         ),
+        (Method::Put, "/:/prefs?", Answer::reply(200, "")),
         (Method::Post, "/library/sections?", Answer::reply(201, "")),
     ]);
     let plex = plex(&fake, &shared);
@@ -106,6 +120,7 @@ async fn a_folder_plex_refuses_is_answered_not_held() {
             "/library/sections",
             Answer::reply(200, NONE_HELD),
         ),
+        (Method::Put, "/:/prefs?", Answer::reply(200, "")),
         (Method::Post, "/library/sections?", Answer::reply(400, "")),
     ]);
     let plex = plex(&fake, &shared);
@@ -124,6 +139,7 @@ async fn a_plex_failing_to_add_a_library_is_a_failure_not_an_answer() {
             "/library/sections",
             Answer::reply(200, NONE_HELD),
         ),
+        (Method::Put, "/:/prefs?", Answer::reply(200, "")),
         (Method::Post, "/library/sections?", Answer::reply(500, "")),
     ]);
     let plex = plex(&fake, &shared);
@@ -142,4 +158,76 @@ async fn a_plex_nobody_has_claimed_is_given_nothing() {
         Err(Failure::Unauthorised { .. })
     ));
     assert!(fake.requests().is_empty());
+}
+
+#[tokio::test]
+async fn a_plex_holding_no_library_is_set_to_look_by_itself_once_before_its_first() {
+    let shared = Shared::claimed("furnish-looking");
+    let fake = Fake::by_route(vec![
+        (
+            Method::Get,
+            "/library/sections",
+            Answer::reply(200, NONE_HELD),
+        ),
+        (Method::Put, "/:/prefs?", Answer::reply(200, "")),
+        (Method::Post, "/library/sections?", Answer::reply(201, "")),
+    ]);
+    let plex = plex(&fake, &shared);
+
+    assert!(plex
+        .furnish(&[filed("movies"), filed("music")])
+        .await
+        .is_ok());
+
+    assert_eq!(
+        set(&fake),
+        ["/:/prefs?FSEventLibraryUpdatesEnabled=1&FSEventLibraryPartialScanEnabled=1&watchMusicSections=1&ScheduledLibraryUpdatesEnabled=1&ScheduledLibraryUpdateInterval=43200"]
+    );
+    let methods: Vec<Method> = asked(&fake)
+        .into_iter()
+        .map(|(method, _, _)| method)
+        .collect();
+    assert_eq!(
+        methods,
+        [Method::Get, Method::Put, Method::Post, Method::Post]
+    );
+}
+
+#[tokio::test]
+async fn a_plex_holding_a_library_is_given_another_and_its_settings_are_left_alone() {
+    let shared = Shared::claimed("furnish-left-alone");
+    let fake = Fake::by_route(vec![
+        (
+            Method::Get,
+            "/library/sections",
+            Answer::reply(200, FILMS_HELD),
+        ),
+        (Method::Put, "/:/prefs?", Answer::reply(200, "")),
+        (Method::Post, "/library/sections?", Answer::reply(201, "")),
+    ]);
+    let plex = plex(&fake, &shared);
+
+    let answer = plex.furnish(&[filed("tv")]).await;
+
+    assert_eq!(answer.ok(), Some(vec![held("tv", true)]));
+    assert_eq!(added(&fake).len(), 1);
+    assert!(set(&fake).is_empty());
+}
+
+#[tokio::test]
+async fn a_plex_refusing_to_look_by_itself_is_given_no_library() {
+    let shared = Shared::claimed("furnish-not-looking");
+    let fake = Fake::by_route(vec![
+        (
+            Method::Get,
+            "/library/sections",
+            Answer::reply(200, NONE_HELD),
+        ),
+        (Method::Put, "/:/prefs?", Answer::reply(500, "")),
+        (Method::Post, "/library/sections?", Answer::reply(201, "")),
+    ]);
+    let plex = plex(&fake, &shared);
+
+    assert!(plex.furnish(&[filed("tv")]).await.is_err());
+    assert!(added(&fake).is_empty());
 }

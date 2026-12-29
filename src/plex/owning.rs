@@ -12,10 +12,7 @@ use lemonfiber_ports::http::{Method, Request};
 use lemonfiber_ports::service::{Claim, Failure, Owner, Ownership, Unheld};
 use serde::Deserialize;
 
-use super::{as_a_server, preferences, privacy, Plex, Wrapped, IDENTITY};
-
-/// What a server asked for its preferences with the token it keeps answers it with.
-const PREFS: &str = "/:/prefs";
+use super::{as_a_server, preferences, privacy, Plex, Wrapped, IDENTITY, PREFS};
 
 /// Where plex.tv exchanges a claim code for the token of the account that showed it.
 const EXCHANGE: &str = "/api/claim/exchange";

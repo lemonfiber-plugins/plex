@@ -17,7 +17,7 @@ schema_version = 1
 [plugin]
 id          = "plex"
 name        = "Plex"
-version     = "0.19.2"
+version     = "0.20.0"
 description = "Serves the library to the Plex clients already on the television, and signs the household in"
 without_it  = "The stack serves media through Jellyfin, and everyone signs in through Jellyfin"
 upstream    = "https://github.com/plexinc/pms-docker"

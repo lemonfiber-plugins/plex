@@ -16,12 +16,14 @@ and signs the household in through Plex.
 - **The adapter:** `plex-adapter`, built here and published as
   `ghcr.io/lemonfiber-plugins/plex`. It claims Plex with the code plex.tv shows
   you, reads what Plex holds, looks over its libraries again and makes Plex serve
-  its internal TLS port with the certificate lemonfiber makes for it. It tells a
-  guard in front of Plex which paths serve an item's bytes, and answers the
-  guard whether a member may have them by asking Plex with that member's own
-  token. It answers lemonfiber who the household is: the Home of the account
-  that claimed Plex and the accounts its libraries are shared with. A member
-  signs in by a code plex.tv issues to their device and they approve at
+  its internal TLS port with the certificate lemonfiber makes for it. A Plex
+  that holds no library yet is set to watch its folders and to look over them
+  every twelve hours before its first is added; one that holds any keeps its own
+  settings. It tells a guard in front of Plex which paths serve an item's bytes,
+  and answers the guard whether a member may have them by asking Plex with that
+  member's own token. It answers lemonfiber who the household is: the Home of
+  the account that claimed Plex and the accounts its libraries are shared with.
+  A member signs in by a code plex.tv issues to their device and they approve at
   `plex.tv/link`.
 - **Two settings:** `plex:sign-ins-per-device` (default 1) is how many sign-ins by
   a code one device may have waiting at once, a newer one letting go of its

@@ -37,4 +37,6 @@ requirement = [
   { id = "ARCH-R508", state = "done", evidence = ["src/adapter.rs::CLAIM_MINOR", "src/adapter/tests.rs::it_speaks_the_claim_the_media_server_and_the_household_contracts_and_names_the_release_its_recordings_were_taken_from", "tests/conformance.rs::the_adapter_says_it_speaks_each_contract_exactly_as_the_manifest_names_it"] },
   { id = "ARCH-R30", state = "done", evidence = ["plugin.toml::shape       = \"render\""] },
   { id = "ARCH-R988", state = "done", evidence = ["tests/conformance.rs::every_case_the_manifest_declares_passes_the_judge_the_core_reads_recordings_with", "tests/conformance.rs::the_adapter_says_it_speaks_each_contract_exactly_as_the_manifest_names_it"] },
+  { id = "ARCH-R1052", state = "done", evidence = ["src/plex/furnishing.rs", "src/plex/tests/furnishing.rs::a_plex_holding_no_library_is_set_to_look_by_itself_once_before_its_first", "src/plex/tests/furnishing.rs::a_plex_holding_a_library_is_given_another_and_its_settings_are_left_alone", "src/plex/tests/furnishing.rs::a_plex_refusing_to_look_by_itself_is_given_no_library"] },
+  { id = "ARCH-R1053", state = "done", evidence = ["src/plex/furnishing.rs", "src/plex/tests/furnishing.rs::a_plex_holding_no_library_is_set_to_look_by_itself_once_before_its_first"] },
 ]

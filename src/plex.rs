@@ -56,6 +56,9 @@ const IDENTITY: &str = "/identity";
 
 const METADATA: &str = "/library/metadata";
 
+/// Where Plex answers its server settings, and takes a change of them.
+const PREFS: &str = "/:/prefs";
+
 const TOKEN: &str = "X-Plex-Token";
 
 const ACCEPT: &str = "Accept";
