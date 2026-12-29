@@ -164,6 +164,8 @@ fn declared() -> Declared {
             shape: TOKEN_SHAPE.to_owned(),
             parameters: vec![TOKEN.to_owned()],
             headers: vec![TOKEN.to_owned()],
+            fields: Vec::new(),
+            known_at: None,
         },
         locations: Locations {
             stream: format!(
