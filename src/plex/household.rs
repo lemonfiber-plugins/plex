@@ -412,21 +412,6 @@ impl Household for Plex {
         })
     }
 
-    async fn claim(&self, _name: &str, _password: &str, _device: &str) -> Result<bool, Failure> {
-        Err(Self::unsupported(NO_PASSWORDS))
-    }
-
-    async fn unclaim(&self, id: &str) -> Result<(), Failure> {
-        let machine = self.machine().await?;
-        let account = self.member_of(&machine, id).await?;
-        match (&account.share, account.accepted) {
-            (Some(share), false) => self.unshared(&machine, share.id).await,
-            _ => Err(self.accounts.refused(
-                "the member took the invitation up, so it is withdrawn rather than taken back",
-            )),
-        }
-    }
-
     async fn withdraw(&self, id: &str) -> Result<(), Failure> {
         let machine = self.machine().await?;
         let account = self.member_of(&machine, id).await?;

@@ -261,10 +261,6 @@ async fn no_password_is_checked_set_or_changed_over_plex() {
         Err(Failure::Unsupported { .. })
     ));
     assert!(matches!(
-        plex.claim("Cy", "secret", "device").await,
-        Err(Failure::Unsupported { .. })
-    ));
-    assert!(matches!(
         plex.create_admin("admin", "secret").await,
         Err(Failure::Unsupported { .. })
     ));
@@ -374,34 +370,12 @@ async fn an_invitation_naming_nobody_or_answered_without_an_account_is_refused()
 }
 
 #[tokio::test]
-async fn an_invitation_still_waiting_is_taken_back_by_removing_its_share() {
-    let shared = claimed("household-unclaim");
-    let fake = household(Vec::new());
-    let plex = plex(&fake, &shared);
-
-    assert!(plex.unclaim("94").await.is_ok());
-    assert!(refused_naming(
-        plex.unclaim("92").await,
-        "took the invitation up"
-    ));
-    assert!(refused_naming(plex.unclaim("93").await, "no member"));
-    assert_eq!(
-        written(&fake),
-        [(
-            Method::Delete,
-            "https://plex.tv/api/servers/the-machine/shared_servers/504".to_owned(),
-            String::new()
-        )]
-    );
-}
-
-#[tokio::test]
-async fn a_member_is_withdrawn_by_removing_their_share_or_their_home_account() {
+async fn a_member_or_a_waiting_invitation_is_withdrawn_by_removing_the_share_or_the_home_account() {
     let shared = claimed("household-withdraw");
     let fake = household(Vec::new());
     let plex = plex(&fake, &shared);
 
-    for id in ["92", "91", "90"] {
+    for id in ["92", "91", "90", "94"] {
         assert!(plex.withdraw(id).await.is_ok(), "{id}");
     }
     assert!(refused_naming(plex.withdraw("77").await, "no member"));
@@ -412,6 +386,7 @@ async fn a_member_is_withdrawn_by_removing_their_share_or_their_home_account() {
             "https://plex.tv/api/servers/the-machine/shared_servers/502",
             "https://plex.tv/api/home/users/91",
             "https://plex.tv/api/home/users/90",
+            "https://plex.tv/api/servers/the-machine/shared_servers/504",
         ]
     );
 }
@@ -804,7 +779,6 @@ async fn whoever_administers_the_home_is_never_switched_off_limited_or_taken_awa
     for outcome in [
         plex.suspend("1").await,
         plex.withdraw("1").await,
-        plex.unclaim("1").await,
         plex.allow("1", &allowed).await,
         plex.claimable("1", &allowed).await,
     ] {
