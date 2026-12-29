@@ -8,8 +8,8 @@ use lemonfiber_adapter_kit::endpoint::form_encoded;
 use lemonfiber_ports::http::Method;
 use lemonfiber_ports::instant::Instant;
 use lemonfiber_ports::service::{
-    Access, Allowed, Certificate, Failure, Household, Invited, MediaServer, Member, NamedLibrary,
-    Session, SignInCode, Signed, Unrated,
+    Access, Allowed, Certificate, Failure, HoldAside, Household, Invited, MediaServer, Member,
+    NamedLibrary, Opening, PasswordsChanged, Session, SignInCode, Signed, Unrated,
 };
 use serde::Deserialize;
 
@@ -37,6 +37,9 @@ const RESTRICTED: &str = "/api/v2/home/users/restricted";
 
 const NO_PASSWORDS: &str =
     "a Plex member signs in at plex.tv, so no name and password is checked here";
+
+const PASSWORDS_ELSEWHERE: &str =
+    "plex.tv holds the accounts and their passwords, so none is set, proved or locked here";
 
 const UNDER_EVERY_PROFILE: &str = "the age limit is under what Plex's youngest restriction profile lets a managed account watch, so no profile holds it";
 
@@ -121,6 +124,7 @@ impl Account {
                 .as_ref()
                 .and_then(|share| share.last_seen.as_deref())
                 .and_then(Instant::from_service_text),
+            ..Member::default()
         }
     }
 }
@@ -368,7 +372,30 @@ impl Household for Plex {
         self.pin_proved(id).await
     }
 
-    async fn invite(&self, name: &str) -> Result<Member, Failure> {
+    async fn opens_without_password(&self, _id: &str) -> Result<Opening, Failure> {
+        Err(Self::unsupported(PASSWORDS_ELSEWHERE))
+    }
+
+    async fn lock_after(&self, _id: &str, _wrong: u32) -> Result<(), Failure> {
+        Err(Self::unsupported(PASSWORDS_ELSEWHERE))
+    }
+
+    async fn reset(&self, _id: &str, _password: &str, _owed: bool) -> Result<(), Failure> {
+        Err(Self::unsupported(PASSWORDS_ELSEWHERE))
+    }
+
+    async fn unhold(&self, _id: &str, _aside: &HoldAside) -> Result<(), Failure> {
+        Err(Self::unsupported(PASSWORDS_ELSEWHERE))
+    }
+
+    async fn passwords_changed(&self, _since: Instant) -> Result<PasswordsChanged, Failure> {
+        Err(Self::unsupported(PASSWORDS_ELSEWHERE))
+    }
+
+    async fn invite(&self, name: &str, password: Option<&str>) -> Result<Member, Failure> {
+        if password.is_some() {
+            return Err(Self::unsupported(PASSWORDS_ELSEWHERE));
+        }
         if name.trim().is_empty() {
             return Err(self
                 .accounts
@@ -408,7 +435,7 @@ impl Household for Plex {
                 disabled: true,
                 ..Access::default()
             },
-            last_seen: None,
+            ..Member::default()
         })
     }
 

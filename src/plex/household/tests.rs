@@ -4,8 +4,8 @@ use lemonfiber_adapter_kit::endpoint::form_encoded;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_ports::http::Method;
 use lemonfiber_ports::service::{
-    Access, Allowed, Certificate, Failure, Household as _, Invited, MediaServer as _, Member,
-    NamedLibrary, Session, Signed, Unrated,
+    Access, Allowed, Certificate, Failure, HoldAside, Household as _, Invited, MediaServer as _,
+    Member, NamedLibrary, Session, Signed, Unrated,
 };
 use lemonfiber_ports::Instant;
 
@@ -166,6 +166,7 @@ async fn the_household_is_the_owners_home_and_this_servers_shares_never_an_apps_
             claimed,
             access,
             last_seen: last_seen.and_then(Instant::from_service_text),
+            ..Member::default()
         };
     assert_eq!(
         plex(&fake, &shared).household().await.ok(),
@@ -272,6 +273,30 @@ async fn no_password_is_checked_set_or_changed_over_plex() {
 }
 
 #[tokio::test]
+async fn nothing_about_a_members_password_is_asked_or_changed_and_no_invitation_takes_one() {
+    let shared = claimed("household-elsewhere");
+    let fake = household(Vec::new());
+    let plex = plex(&fake, &shared);
+    let elsewhere = |failure: Option<Failure>| {
+        matches!(
+            failure,
+            Some(Failure::Unsupported { detail, .. }) if detail.starts_with("plex.tv holds")
+        )
+    };
+
+    let invited = plex.invite("new@example.org", Some("secret")).await;
+    assert!(elsewhere(invited.err()));
+    assert!(elsewhere(plex.reset("92", "secret", false).await.err()));
+    assert!(elsewhere(plex.lock_after("92", 5).await.err()));
+    assert!(elsewhere(plex.opens_without_password("92").await.err()));
+    let changed = plex.passwords_changed(Instant::default()).await;
+    assert!(elsewhere(changed.err()));
+    let unheld = plex.unhold("92", &HoldAside::default()).await;
+    assert!(elsewhere(unheld.err()));
+    assert!(fake.requests().is_empty());
+}
+
+#[tokio::test]
 async fn a_sign_in_stands_while_plex_tv_takes_its_token_as_a_member_who_may_watch_here() {
     let signed = |id: &str| Signed {
         id: id.to_owned(),
@@ -312,7 +337,7 @@ async fn an_invitation_shares_every_library_closed_until_its_account_is_made_cla
     let shared = claimed("household-invite");
     let fake = household(Vec::new());
 
-    let invited = plex(&fake, &shared).invite("new@example.org").await;
+    let invited = plex(&fake, &shared).invite("new@example.org", None).await;
 
     assert_eq!(
         invited.ok(),
@@ -325,7 +350,7 @@ async fn an_invitation_shares_every_library_closed_until_its_account_is_made_cla
                 disabled: true,
                 ..Access::default()
             },
-            last_seen: None,
+            ..Member::default()
         })
     );
     assert_eq!(
@@ -354,7 +379,7 @@ async fn an_invitation_says_whether_plex_tv_calls_its_share_accepted() {
             Answer::reply(201, share.to_string()),
         )]);
 
-        let invited = plex(&fake, &shared).invite("new@example.org").await;
+        let invited = plex(&fake, &shared).invite("new@example.org", None).await;
 
         assert_eq!(invited.ok().map(|member| member.claimed), Some(accepted));
     }
@@ -365,7 +390,7 @@ async fn an_invitation_naming_nobody_or_answered_without_an_account_is_refused()
     let shared = claimed("household-invite-empty");
     let fake = household(Vec::new());
     assert!(matches!(
-        plex(&fake, &shared).invite("  ").await,
+        plex(&fake, &shared).invite("  ", None).await,
         Err(Failure::Refused { .. })
     ));
     assert!(fake.requests().is_empty());
@@ -380,7 +405,7 @@ async fn an_invitation_naming_nobody_or_answered_without_an_account_is_refused()
             answer,
         )]);
         assert!(matches!(
-            plex(&fake, &shared).invite("new@example.org").await,
+            plex(&fake, &shared).invite("new@example.org", None).await,
             Err(Failure::Refused { .. })
         ));
     }
