@@ -84,3 +84,24 @@ fn the_adapter_says_it_speaks_each_contract_exactly_as_the_manifest_names_it() {
         Vec::<String>::new()
     );
 }
+
+#[test]
+fn the_service_that_answers_for_accounts_says_they_are_held_at_plex_tv() {
+    let answering: Vec<toml::Table> = services()
+        .into_iter()
+        .filter(|one| {
+            one.get("provides")
+                .and_then(toml::Value::as_array)
+                .is_some_and(|provides| {
+                    provides.iter().any(|capability| {
+                        capability.as_str()
+                            == Some(lemonfiber_contract::capabilities::identity::source::CAPABILITY)
+                    })
+                })
+        })
+        .collect();
+    assert_eq!(answering.len(), 1, "{answering:?}");
+    for service in answering {
+        assert_eq!(text(&service, "accounts_at"), plex_adapter::plex::PLEX_TV);
+    }
+}
